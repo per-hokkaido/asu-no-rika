@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>素朴概念をさがす</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap">
+<link rel="stylesheet" href="base.css">
+<style>
+header{background:var(--board);color:var(--chalk);padding:20px max(4vw,16px) 22px}
+.in{max-width:1080px;margin:auto}
+.top{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:start}
+header h1{font-size:clamp(22px,3.4vw,30px);margin-bottom:6px}header p{max-width:44em}
+.pick{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:14px}
+.pick label{font-size:14px;font-weight:700}
+.pick select,.pick input{display:block;width:100%;min-height:48px;margin-top:4px;padding:8px 10px;border:0;border-radius:6px;background:var(--chalk);color:#17231e;color-scheme:light;font-size:16px}
+main{padding:22px max(4vw,16px) 40px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:14px}.bar p{font-weight:700}
+.btn{min-height:44px;font-size:15px}
+ul#list{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+#list>li{background:var(--pane);border-radius:8px;padding:18px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:8px 28px}
+#list h2{font-size:20px;line-height:1.45}#list p{margin-top:8px}
+.theme{font-size:14px;color:var(--soft)}
+.sci b,.ask b{display:block;font-size:14px;color:var(--soft)}.ask{font-weight:700}
+.units{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-size:14px;border-top:1px solid var(--line);padding-top:8px}
+.units a{display:inline-flex;align-items:center;min-height:36px}
+.small{font-size:14px;color:var(--soft)}mark{background:var(--yel);color:#17231e;border-radius:2px}
+.empty{background:var(--pane);border-radius:8px;padding:20px}
+#more{margin:18px auto 0;display:flex}
+footer{font-size:14px;color:var(--soft);padding:20px max(4vw,16px) 36px;border-top:1px solid var(--line)}
+dialog{width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:0;background:var(--board);color:var(--chalk)}
+#big{min-height:100%;display:grid;align-content:center;padding:70px 5vw 40px;font-size:clamp(26px,4.4vw,60px);line-height:1.45;font-weight:700}
+dialog .btn{position:fixed;top:14px;right:16px}
+@media(max-width:760px){.pick{grid-template-columns:repeat(2,minmax(0,1fr))}.pick label:first-child{grid-column:1/-1}#list>li{grid-template-columns:minmax(0,1fr);padding:16px}}
+@media print{header,.btn,.units{display:none!important}#list>li{break-inside:avoid;border:1px solid #999}}
+</style></head><body>
+<header><div class="in"><div class="top"><h1>素朴概念をさがす</h1><a id="wide" class="btn" target="_blank" rel="noopener" hidden>広い画面で開く</a></div>
+<p>素朴概念は、習う前から、くらしの経験をもとに持っている考えです。イギリスの理科教材BESTから取り出しました。</p>
+<div class="pick"><label>ことば<input id="word" type="search" placeholder="例: 電流、押す力、植物 栄養" autocomplete="off"></label><label>学年・科目<select id="grade"></select></label><label>分野<select id="field"><option value="">すべて</option><option value="物理">物理</option><option value="化学">化学</option><option value="生物">生物</option><option value="地学">地学</option></select></label></div></div></header>
+<main><div class="in"><div class="bar"><p id="count" role="status">読み込んでいます。</p><button class="btn" id="clear" hidden>条件を消す</button></div><ul id="list"></ul><button class="btn" id="more" hidden></button></div></main>
+<footer><div class="in">Best Evidence Science Teaching (BEST), University of York Science Education Group, CC BY-NC 4.0 をもとに翻訳・改変した下書きです。BESTの開発チームが推奨するものではありません。学年と単元は、現行の学習指導要領に合わせて付けました。</div></footer>
+<dialog id="dlg" aria-label="大きく映す"><button class="btn" id="close">閉じる</button><div id="big"></div></dialog>
+<script src="yomu.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), STEP = 20;
+// カタカナとひらがな、全角と半角のちがいを気にせずさがす(文字数は変えない)
+const key = s => [...String(s)].map(c => { const n = c.normalize('NFKC'); return n.length === c.length ? n : c; }).join('').toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96));
+const field = c => c.startsWith('PES') || c[0] === 'E' ? '地学' : {P: '物理', C: '化学', B: '生物'}[c[0]];
+const pair = s => [s, key(s)];
+let ALL = [], shown = STEP;
+const words = () => key($('word').value.normalize('NFKC')).split(/[\s　、,]+/).filter(Boolean);
+// 「てこ」で「出てこない」が当たらないように、短いひらがなは、ことばの始まりだけを見る
+const spots = (s, k, x) => {
+  const a = [], tight = x.length < 4 && /^[ぁ-ん]+$/.test(x);
+  for (let i = k.indexOf(x); i >= 0; i = k.indexOf(x, i + 1)) if (!(tight && /^[ぁ-ん]+$/.test(s.slice(i, i + x.length)) && /[ぁ-ん一-龠]/.test(s[i - 1] || ''))) a.push(i);
+  return a;
+};
+const has = ([s, k], x) => spots(s, k, x).length > 0;
+const mark = (s, w) => { // 見つかった所に印を付ける
+  const k = key(s), on = new Uint8Array(s.length);
+  if (k.length === s.length) w.forEach(x => spots(s, k, x).forEach(i => on.fill(1, i, i + x.length)));
+  let o = '', p = 0; for (let i = 0; i < s.length; i++) { if (on[i] !== p) { o += on[i] ? '<mark>' : '</mark>'; p = on[i]; } o += esc(s[i]); }
+  return o + (p ? '</mark>' : '');
+};
+const draw = () => {
+  const w = words(), g = $('grade').value, f = $('field').value;
+  const hit = ALL.map(x => {
+    if (f && x.f !== f || g && !x.u.some(u => u.g === g) || !w.every(t => has(x.all, t))) return null;
+    return [(g && x.u.some(u => u.g === g && u.d) ? 10 : 0) + w.filter(t => has(x.head, t)).length * 3 + w.filter(t => has(x.main, t)).length, x];
+  }).filter(Boolean).sort((a, b) => b[0] - a[0]).map(x => x[1]);
+  $('count').textContent = `${hit.length}件${w.length || g || f ? `(全${ALL.length}件のうち)` : 'の素朴概念'}`;
+  $('clear').hidden = !(w.length || g || f);
+  $('list').innerHTML = hit.slice(0, shown).map(({m, t, u}) => {
+    const link = a => a.map(i => `<a class="unit" data-u="${i.id}" href="sagasu.html#${i.id}">${esc(i.gn)} ${esc(i.n)}</a>`).join(''), us = g ? [...u].sort((a, b) => (b.g === g) - (a.g === g)) : u;
+    return `<li><div><span class="theme">${mark(t, w)}</span><h2>「${mark(m[0], w)}」</h2><p>${mark(m[1], w)}</p>${m[4] ? `<p class="small">${mark(m[4], w)}</p>` : ''}</div><div><p class="sci"><b>科学的な考え方</b>${mark(m[2], w)}</p><p class="ask"><b>確かめる問い</b>${mark(m[3], w)}</p><p><button class="btn show" data-q="${esc(m[3])}">問いを大きく映す</button></p></div>${us.length ? `<div class="units"><span>授業をさがす:</span>${link(us.slice(0, 4))}${us.length > 4 ? `<span class="small">ほか${us.length - 4}単元</span>` : ''}</div>` : ''}</li>`;
+  }).join('') || '<li class="empty" style="display:block"><p>見つかりませんでした。短いことばにするか、学年や分野を「すべて」にしてください。</p></li>';
+  $('more').hidden = hit.length <= shown; $('more').textContent = `次の${Math.min(STEP, hit.length - shown)}件を見る`;
+};
+const reset = () => { shown = STEP; draw(); };
+$('word').oninput = reset; $('grade').onchange = reset; $('field').onchange = reset;
+$('clear').onclick = () => { $('word').value = ''; $('grade').value = ''; $('field').value = ''; reset(); $('word').focus(); };
+$('more').onclick = () => { const n = shown; shown += STEP; draw(); const a = $('list').children[n]; if (a) { a.tabIndex = -1; a.focus({preventScroll: true}); } };
+$('close').onclick = () => $('dlg').close();
+document.addEventListener('click', e => {
+  const b = e.target.closest('.show'), a = e.target.closest('.unit');
+  if (b) { $('big').textContent = b.dataset.q; $('dlg').showModal(); }
+  // サイトの中で開いているときは、「授業をさがす」のページに切りかえる
+  if (a && window.top !== window && document.referrer.startsWith(location.origin)) { e.preventDefault(); parent.postMessage({tangen: a.dataset.u}, location.origin); }
+});
+if (window.top !== window && !document.referrer.startsWith(location.origin)) { $('wide').hidden = false; $('wide').href = location.pathname; }
+YOMU.load().then(({D, err}) => {
+  err.forEach(e => console.warn(e));
+  $('grade').innerHTML = '<option value="">すべて</option>' + D.grades.map(g => `<option value="${g[0]}">${esc(g[1])}</option>`).join('');
+  const gn = Object.fromEntries(D.grades), by = {};
+  for (const i of D.items) for (const [k, d] of [[4, true], [5, false]]) for (const c of i[k]) (by[c] = by[c] || []).push({id: i[0], g: i[1], gn: gn[i[1]], n: i[3], d});
+  for (const [c, x] of Object.entries(D.mis)) {
+    const u = (by[c] || []).sort((a, b) => b.d - a.d);
+    for (const m of x.m) ALL.push({m, t: x.t, u, f: field(c), head: pair(m[0]), main: pair([m[1], x.t, x.k].join('\n')), all: pair([x.t, x.k, ...m, ...u.map(i => i.n)].join('\n'))});
+  }
+  const order = ['物理', '化学', '生物', '地学']; ALL.sort((a, b) => order.indexOf(a.f) - order.indexOf(b.f));
+  draw();
+}).catch(e => { console.warn(e); $('count').textContent = '一覧を読み込めませんでした。ページを開き直してください。'; });
+}
+</script></body></html>

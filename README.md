@@ -35,10 +35,10 @@ Claudeのプロジェクトに「ここをこう直して」と書いてくだ�
 `naiyou/jugyou` のファイルを1つ写して新しい名前(英数字)で保存し、中身を書きかえます。次に `settei.txt` へ「授業案: 新しい名前」の行を足します。
 
 ## Googleサイトに入れる
-「挿入」→「埋め込む」→「URL」に、`https://per-hokkaido.github.io/asu-no-rika/sagasu.html` を入れます。
+「挿入」→「埋め込む」→「URL」に、`https://per-hokkaido.github.io/asu-no-rika/sagasu.html` を入れます。素朴概念の検索は、`https://per-hokkaido.github.io/asu-no-rika/soboku.html` です。
 
 ## 検索サイトに出す
-ベータ版のあいだは、Googleなどの検索に出ない設定です。出すときは、`index.html` と `sagasu.html` から `<meta name="robots" content="noindex">` の行を消します。
+ベータ版のあいだは、Googleなどの検索に出ない設定です。出すときは、`index.html`、`sagasu.html`、`soboku.html` から `<meta name="robots" content="noindex">` の行を消します。
 
 ## 出典と利用条件
 素朴概念と活動は、Best Evidence Science Teaching (BEST), University of York Science Education Group をもとに、翻訳し改変したものです。[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/deed.ja) に従い、非営利で使ってください。BESTの開発チームが推奨するものではありません。

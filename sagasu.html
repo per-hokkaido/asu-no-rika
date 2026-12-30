@@ -15,6 +15,7 @@ header h1{font-size:clamp(22px,3.4vw,30px);margin-bottom:14px}
 .pick select,.pick input{display:block;width:100%;min-height:48px;margin-top:4px;padding:8px 10px;border:0;border-radius:6px;background:var(--chalk);color:#17231e;color-scheme:light;font-size:16px}
 .idea{background:light-dark(#fff3c4,#3a3313);border-radius:8px;padding:18px}.idea p{margin-bottom:10px}
 .idea textarea{display:block;width:100%;min-height:120px;padding:10px 12px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;resize:vertical}
+.idea label{font-size:15px}.idea textarea{margin-top:4px}.idea pre{white-space:pre-wrap;font:inherit;font-size:15px;background:var(--bg);border-radius:6px;padding:14px;margin:0}.ai a{display:inline-flex;align-items:center;min-height:36px}
 fieldset{border:0;margin:16px 0 0;padding:0}
 .forms{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:4px}
 .forms button{min-height:58px;border:1.5px solid #6f9384;border-radius:6px;background:var(--deep);color:var(--chalk);padding:6px;line-height:1.35;font-weight:700}
@@ -96,7 +97,7 @@ const plan = u => PLANS.find(p => p.items.includes(u));
 const item = u => D.items.find(i => i[0] === u);
 const gname = g => D.grades.find(x => x[0] === g)[1];
 const fromHash = () => { const m = /^#([a-z]\w-[ab]?\d+)(?:-(lab|talk|move|short))?$/.exec(location.hash); if (m && item(m[1])) { S.u = m[1]; if (m[2]) S.f = m[2]; } };
-const save = () => { try { localStorage.setItem('sagasu', JSON.stringify(S)); } catch {} try { history.replaceState(null, '', '#' + S.u + (plan(S.u) ? '-' + S.f : '')); } catch {} };
+const save = () => { try { localStorage.setItem('sagasu', JSON.stringify(S)); } catch {} try { history.replaceState(null, '', '#' + S.u + '-' + S.f); } catch {} };
 const clock = m => { if (!S.at) return null; const [h, n] = S.at.split(':').map(Number), t = h * 60 + n + m; return `${Math.floor(t / 60) % 24}:${String(t % 60).padStart(2, '0')}`; };
 const span = (a, b) => S.at ? `${clock(a)}〜${clock(b)}` : `${a}〜${b}分`;
 
@@ -109,7 +110,7 @@ const units = () => {
   const g = item(S.u)[1], groups = new Map();
   D.items.filter(i => i[1] === g).forEach(i => groups.set(i[2], [...(groups.get(i[2]) || []), i]));
   $('grade').value = g;
-  const op = i => `<option value="${i[0]}">${esc(i[3])}${plan(i[0]) ? ' (授業案あり)' : !i[4].length && !i[5].length ? ' (準備中)' : ''}</option>`;
+  const op = i => `<option value="${i[0]}">${esc(i[3])}${plan(i[0]) ? ' (授業案あり)' : !i[4].length && !i[5].length ? ' (素朴概念なし)' : ''}</option>`;
   $('unit').innerHTML = [...groups].map(([n, a]) => a.length === 1 && a[0][3] === n ? op(a[0]) : `<optgroup label="${esc(n)}">${a.map(op).join('')}</optgroup>`).join('');
   $('unit').value = S.u;
 };
@@ -145,17 +146,40 @@ const full = (p, it) => {
   <section><h3>使っている授業作りの技</h3><p>${f.skills.map(n => SKILLS[n]).join('、')}</p><p class="note">「日本の授業作りメソッド検証」の15スキルから。</p></section>
   <section class="noprint"><h3>この単元で出やすい考え</h3>${grid(rest.slice(0, 4))}${rest.length > 4 ? `<details><summary>ほかの${rest.length - 4}件も見る</summary>${grid(rest.slice(4))}</details>` : ''}</section>`;
 };
+// 授業案がない単元で、先生がふだん使っているAIに貼り付ける文章
+const HOW = {lab: '班での実験を中心にして、予想、実験、結果の整理、考察の時間を十分に取る', talk: '予想と理由の話し合いを中心にする。実験は、先生の演示か短い実験で確かめる', move: '体を動かして、しくみを表す活動を入れる。現象の向き(上下、左右)や、増える、減る、保たれるの関係が、実際とちがって見える活動は使わない。合う活動がなければ、無理に入れず、そのことを書く', short: '25分で終わる形にする。問い1つと、短い確かめ1つにしぼる'};
+const small = g => g[0] === 'e', mins = g => S.f === 'short' ? 25 : small(g) ? 45 : 50;
+const prompt = it => {
+  const direct = it[4].length > 0, m = (direct ? it[4] : it[5]).flatMap(c => D.mis[c].m).slice(0, 12), n = mins(it[1]), kid = small(it[1]) ? '児童' : '生徒', idea = ($('idea2')?.value || '').trim();
+  return [`あなたは、日本の${/^[小中]/.test(gname(it[1])) ? gname(it[1]) + 'の理科' : '高校「' + gname(it[1]) + '」'}の授業作りを手伝う人です。下の条件で、明日の授業の叩き台を作ってください。`, '',
+    '【授業】', `学年・科目: ${gname(it[1])}`, `単元: ${it[2] === it[3] ? it[3] : it[2] + ' / ' + it[3]}`, `時間: ${n}分`, `授業の形: ${FORMS.find(x => x[0] === S.f)[1]}。${HOW[S.f]}`, '',
+    ...(idea ? ['【先生のアイデアとクラスの様子】', idea, ''] : []),
+    ...(m.length ? [direct ? `【この単元で${kid}が持ちやすい素朴概念】` : '【関連する単元の素朴概念。学年に合うものだけを使う】', ...m.map((x, i) => `${i + 1}. 「${x[0]}」\n   科学的な考え方: ${x[2]}\n   確かめる問いの例: ${x[3]}`), ''] : ['【素朴概念】', `手元に一覧がありません。${kid}が持ちやすい考えを1つか2つ予想し、「予想」と書いてください。`, '']),
+    '【組み立て方】', '・変えたい素朴概念を1つにしぼり、最初に示す', '・先に自分の考えと理由を書かせ、確かめたあとで、考えを直す時間を取る', '・まちがいを責めない。考え別に、先生の返し方を用意する', '・指示は短く、一度に1つにする', '・最後に、別の場面で使えるかを1問で確かめる', '・現行の学習指導要領の範囲で作る。学年をこえる言葉や式は使わない', '・別の誤解を生みそうな活動やたとえは使わない', '・火、薬品、電気、刃物、熱い物を使うときは、安全の注意を必ず書く', '',
+    '【書いてほしいもの】', '1. 目標と、変えたい考え', `2. ${n}分の流れの表(時間、形、すること、先生の言葉、見るところ)。時間の合計を${n}分に合わせる`, '3. 前の日に用意する物(班の数で数えられるように)', '4. 黒板に映す問いと選択肢、その正解', `5. ${kid}の考え別の返し方`, '6. 板書(問い、はじめの考え、結果、まとめ)', '7. 出るはずの結果と、うまくいかないときの対応', '8. 時間が押したときに省くところ', '9. 予備実験や教科書で、先生が確かめるべきこと', '',
+    'たしかでないことは、たしかでないと書いてください。', '',
+    ...(m.length ? ['素朴概念の出典: Best Evidence Science Teaching (BEST), University of York Science Education Group, CC BY-NC 4.0 を翻訳・改変した下書き'] : [])].join('\n');
+};
+const askAI = it => `<section class="idea" id="aibox"><h3>AIに授業案を作ってもらう</h3><p>この単元の素朴概念と、授業の組み立て方を入れた文章を用意しました。コピーして、ふだん使っているAIに貼り付けると、${mins(it[1])}分の「${FORMS.find(x => x[0] === S.f)[1]}」の授業案が返ってきます。授業の形は、上のボタンで変えられます。</p>
+  <label for="idea2">クラスの様子や、入れたいこと(書かなくてもかまいません)</label><textarea id="idea2" rows="3" placeholder="例: 実験器具は4班分だけ。前の時間に、回路の図をかいた。">${esc(aiIdea())}</textarea>
+  <p class="note" style="margin-top:6px">${small(it[1]) ? '児童' : '生徒'}の名前など、個人がわかることは書かないでください。</p>
+  <div class="acts" style="margin:0"><button class="btn y" id="aicopy">AIに頼む文章をコピー</button><span id="aimsg" role="status"></span></div>
+  <p class="acts ai">貼り付ける先: <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a><a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></p>
+  <details id="aisee"><summary>コピーされる文章を見る</summary><pre id="aitext"></pre></details>
+  <p class="note">AIの授業案には、まちがいが入ることがあります。器具、結果、安全は、使う前に先生が確かめてください。</p></section>`;
+const aiKey = () => 'ai-' + S.u, aiIdea = () => { try { return localStorage.getItem(aiKey()) || ''; } catch { return ''; } };
 const partial = it => {
-  const direct = it[4].length > 0, codes = direct ? it[4] : it[5], a = list(codes), head = `<h2>${esc(it[3])}</h2><p class="meta">${gname(it[1])}</p>`;
-  if (!a.length) return `${head}<div class="empty" style="margin-top:18px"><h3>この単元は準備中です</h3><p>授業案も、素朴概念も、まだありません。</p>${others()}</div>`;
-  return `${head}<div class="empty" style="margin-top:18px"><h3>この単元の授業案は、まだありません</h3><p>${direct ? `この単元で出やすい考えが${a.length}件あります。` : `関連する単元の素朴概念が${a.length}件あります。学年に合うかを確かめて使ってください。`}授業の最初の5分に、下の問いを1つ選んで聞くところから始められます。</p>${others()}</div>
+  const direct = it[4].length > 0, codes = direct ? it[4] : it[5], a = list(codes), head = `<h2>${esc(it[3])}</h2><p class="meta">${gname(it[1])}</p><p class="note">この単元の授業案は、まだサイトにありません。AIに頼むか、下の問いから始めてください。</p>`;
+  if (!a.length) return `${head.replace('下の問いから始めて', '授業案がある単元を見て')}${askAI(it)}<section><h3>授業案がある単元</h3>${others()}</section>`;
+  return `${head}${askAI(it)}
   <section><h3>${direct ? '出やすい考えと、たしかめる問い' : '関連する考えと、たしかめる問い'}</h3>${grid(a.slice(0, 6))}${a.length > 6 ? `<details><summary>ほかの${a.length - 6}件も見る</summary>${grid(a.slice(6))}</details>` : ''}<p class="note">素朴概念の一覧は下書きで、内容の確認中です。</p></section>`;
 };
+const aiText = () => { $('aitext').textContent = prompt(item(S.u)); };
 const draw = () => {
-  const p = plan(S.u), it = item(S.u); units(); $('fs').hidden = !p;
+  const p = plan(S.u), it = item(S.u); units();
   if (p && !p.forms[S.f]) S.f = 'lab';
   $('forms').innerHTML = FORMS.map(([k, n, s]) => p && !p.forms[k] ? `<button disabled>${n}<small>この授業にはありません</small></button>` : `<button data-f="${k}" aria-pressed="${k === S.f}">${n}<small>${s}</small></button>`).join('');
-  $('out').innerHTML = p ? full(p, it) : partial(it); save();
+  $('out').innerHTML = p ? full(p, it) : partial(it); if (!p) aiText(); save();
 };
 const go = u => { S.u = u; draw(); scrollTo(0, 0); };
 const show = h => { $('big').innerHTML = h; $('dlg').showModal(); };
@@ -167,7 +191,7 @@ const find = () => {
 $('grade').onchange = e => { const a = D.items.filter(i => i[1] === e.target.value); go((a.find(i => plan(i[0])) || a.find(i => i[4].length) || a[0])[0]); };
 $('unit').onchange = e => go(e.target.value);
 $('word').oninput = find;
-document.addEventListener('input', e => { if (e.target.id === 'idea') try { localStorage.setItem(ideaKey(), e.target.value); } catch {} });
+document.addEventListener('input', e => { if (e.target.id === 'idea') try { localStorage.setItem(ideaKey(), e.target.value); } catch {} if (e.target.id === 'idea2') { try { localStorage.setItem(aiKey(), e.target.value); } catch {} aiText(); } });
 document.addEventListener('click', e => { if (e.target.id === 'toidea') { e.preventDefault(); $('ideabox').scrollIntoView(); $('idea').focus({preventScroll: true}); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('hits').innerHTML = ''; });
 document.addEventListener('change', e => { if (e.target.id === 'at') { S.at = e.target.value; const y = scrollY; draw(); scrollTo(0, y); } });
@@ -177,6 +201,7 @@ document.addEventListener('click', async e => {
   else if (b.classList.contains('go')) { $('word').value = ''; $('hits').innerHTML = ''; go(b.dataset.u); }
   else if (b.classList.contains('show')) show(`<p>${esc(b.dataset.q)}</p>`);
   else if (b.id === 'showq') show(ask(plan(S.u)));
+  else if (b.id === 'aicopy') { aiText(); try { await navigator.clipboard.writeText($('aitext').textContent); $('aimsg').textContent = 'コピーしました。AIの画面に貼り付けてください。'; } catch { $('aisee').open = true; $('aimsg').textContent = 'コピーできませんでした。下の文章を選んでコピーしてください。'; } }
   else if (b.id === 'print') window.print();
   else if (b.id === 'close') $('dlg').close();
   else if (b.id === 'copy') { const p = plan(S.u), f = p.forms[S.f]; try { await navigator.clipboard.writeText(text(p, f, f.flow.reduce((a, x) => a + x[0], 0))); $('msg').textContent = 'コピーしました。Wordなどに貼り付けられます。'; } catch { $('msg').textContent = 'コピーできませんでした。文章を選んでコピーしてください。'; } }
