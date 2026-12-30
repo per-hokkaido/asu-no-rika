@@ -1,0 +1,15 @@
+// サイト全体の設定です。「//」で始まる行はメモで、ページには出ません。
+
+// 先生からの声を受けるGoogleフォームのURL。空のあいだは、ボタンが出ません。
+フォーム: https://docs.google.com/forms/d/e/1FAIpQLSf7AoUdfHYACvq5sU6Bcfn-cimMRUf_yE2f3apT-bdcIM2bkQ/viewform
+
+// 運営している人や団体の名前。空のあいだは、ページに出ません。
+運営:
+
+// 出す授業案。naiyou/jugyou の中のファイルの名前です。並べた順に出ます。
+授業案: denryu
+授業案: teko
+授業案: nageage
+
+// お知らせ。新しいものを上に書きます。
+お知らせ: 2026年12月30日 ベータ版を作りました。授業案は3つです。
