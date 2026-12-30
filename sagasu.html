@@ -84,7 +84,7 @@ dialog .btn{position:fixed;top:14px;right:16px}
 <main><div class="in" id="out"><p>読み込んでいます。</p></div></main>
 <footer><div class="in">素朴概念と活動は、Best Evidence Science Teaching (BEST), University of York Science Education Group, CC BY-NC 4.0 をもとに翻訳・改変した下書きです。BESTの開発チームが推奨するものではありません。単元は、現行の学習指導要領(小・中は平成29年告示、高校は平成30年告示)の項目です。<div id="rep" class="noprint" style="margin-top:12px"></div></div></footer>
 <dialog id="dlg" aria-label="大きく映す"><button class="btn" id="close">閉じる</button><div class="big bb" id="big"></div></dialog>
-<script src="yomu.js"></script><script src="figs.js"></script>
+<script src="yomu.js"></script><script src="figs.js"></script><script src="word.js"></script>
 <script>
 {
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -123,6 +123,30 @@ const others = () => `<div class="acts">${PLANS.map(p => `<button class="btn go"
 const ask = (p) => `<div class="ask">${FIG[p.qfig][1]}<div><p>${p.q}</p><ol>${p.opts.map(o => `<li>${o}</li>`).join('')}</ol></div></div>`;
 const text = (p, f, min) => { let t = 0; return [`${p.title}(${min}分・${FORMS.find(x => x[0] === S.f)[1]})`, `目標: ${p.goal}`, '', ...(($('idea')?.value || '').trim() ? ['【先生のアイデア】', $('idea').value.trim(), ''] : []), '【準備】', ...f.prep.map(x => '・' + x), '', '【流れ】', ...f.flow.map(x => { const r = `${span(t, t += x[0])} [${FN[x[1]]}] ${x[2]}\n  ${x[3]}\n  見る: ${x[4]}`; return r; }), '', '【予想の問い】', p.q, ...p.opts.map((o, i) => `${i + 1} ${o}`), `正解: ${p.ans}`, '', '【返し方】', ...p.replies.map(r => `${r[0]} → 「${r[1]}」`), '', '【まとめの言葉】', p.words, '', '【最後の問い】', p.apply[0], `答え: ${p.apply[1]}`, '', '【板書】', ...['問い', 'はじめの考え', '結果', 'まとめ'].map((h, i) => `${h}: ${p.board[i]}`), '', ...(p.table ? [`【表】${p.table.cap}`, ...p.table.rows.map(r => r.join('\t')), ''] : []), `時間が押したら: ${f.late}`, `気をつけること: ${[f.noSafe ? '' : p.safe, f.extra].filter(Boolean).join('') || 'とくになし'}`, '', 'BEST (University of York Science Education Group, CC BY-NC 4.0) をもとに作成・改変した下書き'].join('\n'); };
 
+// 授業案をWordファイルにする。並べる順番や見出しは、ここで直せる
+const toWord = async () => {
+  const p = plan(S.u), it = item(S.u), f = p.forms[S.f], min = f.flow.reduce((a, x) => a + x[0], 0), form = FORMS.find(x => x[0] === S.f)[1], {h, p: para, table, image} = WORD; let t = 0, miss = 0;
+  const pic = async (el, cm, next) => { try { return image(await WORD.png(el), cm, next); } catch (e) { console.warn(e); miss++; return ''; } };
+  const care = [f.noSafe ? '' : p.safe, f.extra].filter(Boolean).join(''), note = idea().trim(), m = p.best.flatMap(c => D.mis[c].m), figs = f.figs.filter(k => FIG[k]), svgs = [...document.querySelectorAll('#out figure svg.fig')];
+  const parts = [WORD.title(p.title), para(`${gname(it[1])}・${it[3]}・${min}分・${form}`), para(`${p.when}を想定。この授業案は叩き台の下書きです。先生のアイデアを入れて、クラスに合う授業に仕上げてください。予備実験はまだしていません。`, {small: true}),
+    h('目標'), para(p.goal), table(['変えたい考え', 'たどり着きたい考え'], p.targets.map(x => [x, (m.find(y => y[0] === x) || [])[2] || '']), [1, 1.3]),
+    h(`${min}分の流れ`), table(['時間', '形', '学習活動', '見るところ'], f.flow.map(x => [span(t, t += x[0]), FN[x[1]], [[x[2], ''], ['', x[3]]], x[4]]), [1.25, 1.1, 5, 2.6]),
+    h('準備'), ...f.prep.map(x => para('□ ' + x, {hang: true})), para(['時間が押したら: ', f.late]), care ? para(['気をつけること: ', care]) : '',
+    h('先生のアイデア'), table(null, [[note]], [1], {high: note ? 600 : 1500}),
+    h('黒板に映す問い'), await pic(document.querySelector('#out .bb svg.fig'), 9, true), para([p.q, ''], {next: true}), ...p.opts.map((o, i) => para(`${i + 1}. ${o}`, {hang: true, next: true})), para(['正解: ', String(p.ans)]),
+    h(p.kids + 'の考えへの返し方'), table([p.kids + 'の考え', '先生の言葉'], p.replies.map(r => [r[0], '「' + r[1] + '」']), [1, 1.6]), para(p.watch, {small: true}),
+    h('まとめの言葉と板書'), para('「' + p.words + '」'), table(['問い', 'はじめの考え', '結果', 'まとめ'], [p.board], [1, 1, 1, 1]),
+    ...(p.table ? [h('出るはずの結果'), para(p.table.cap, {small: true, next: true}), table(p.table.rows[0], p.table.rows.slice(1), p.table.rows[0].map((_, i) => i ? 1 : 1.3), {first: true})] : []),
+    h('最後の問い'), para(p.apply[0]), para(['答え: ', p.apply[1]])];
+  if (figs.length) { parts.push(h('教室の様子')); for (let i = 0; i < figs.length; i++) parts.push(para([FIG[figs[i]][0], ''], {next: true}), await pic(svgs[i], 9)); }
+  if (p.eval) parts.push(h('評価'), table(['観点', '見るもの', 'できている姿'], p.eval, [1.1, 1.2, 2.2]));
+  if (p.branch) parts.push(h('結果を見て決めること'), table(['見るもの', '結果', 'すること'], p.branch, [1.1, 1.2, 2.2]));
+  if (p.later) parts.push(h('このあとの確かめ'), table(['時期', '問い', '答え'], p.later, [1.1, 1.8, 1.6]));
+  if (p.course) parts.push(h('学習指導要領との関係'), table(null, p.course, [1, 3], {first: true}));
+  parts.push(h('出典'), para('素朴概念と活動は、Best Evidence Science Teaching (BEST), University of York Science Education Group, CC BY-NC 4.0 をもとに翻訳・改変した下書きです。BESTの開発チームが推奨するものではありません。', {small: true}));
+  WORD.save(WORD.file(p.title, parts), `${p.short} ${form}`); return miss;
+};
+
 const full = (p, it) => {
   const f = p.forms[S.f], min = f.flow.reduce((a, x) => a + x[0], 0); let t = 0;
   const m = p.best.flatMap(c => D.mis[c].m).find(x => x[0] === p.targets[0]) || [p.targets[0], '', p.words];
@@ -131,13 +155,13 @@ const full = (p, it) => {
   <p class="note">${S.f === 'lab' ? '下書きです。予備実験はまだしていません。' : 'この形は、もとの授業案を組みかえた新しい下書きです。授業でも予備実験でも、まだ試していません。'}</p>
   <p style="margin-top:12px"><b>これは叩き台です。</b>先生のアイデアを入れて、クラスに合う授業に仕上げてください。<a href="#idea" id="toidea">アイデアを書く</a></p>
   <div class="turn"><p><b>変えたい考え</b>${esc(m[0])}</p><span aria-hidden="true">→</span><p><b>たどり着きたい考え</b>${esc(m[2])}</p></div>
-  <div class="acts"><button class="btn y" id="copy">文章をコピー</button><button class="btn" id="print">印刷する</button>${report()}<span id="msg" role="status"></span></div>
+  <div class="acts"><button class="btn y" id="docx">Wordファイルで保存</button><button class="btn" id="copy">文章をコピー</button><button class="btn" id="print">印刷する</button>${report()}<span id="msg" role="status"></span></div>
   <section><div class="head"><h3>${min}分の流れ</h3><label>始まる時刻<input type="time" id="at" value="${esc(S.at)}"></label></div>
   <div class="strip" aria-hidden="true">${f.flow.map(x => `<i class="${x[1]}" style="flex:${x[0]}">${x[0]}</i>`).join('')}</div>
   <ol class="flow">${f.flow.map(x => `<li class="${x[1]}"><time>${span(t, t += x[0])}</time><em>${FN[x[1]]}</em><div><b>${x[2]}</b>${x[3]}</div><p class="see">${x[4]}</p></li>`).join('')}</ol></section>
   <section class="two"><section><h3>前の日に用意する</h3><ul>${f.prep.map((x, i) => `<li><label><input type="checkbox" id="c${i}">${x}</label></li>`).join('')}</ul></section>
   <section><h3>あわてないために</h3><ul><li><b>時間が押したら:</b> ${f.late}</li>${care ? `<li><b>気をつけること:</b> ${care}</li>` : ''}<li><b>最後の問い:</b> ${p.apply[0]} 答えは${p.apply[1]}。</li></ul></section></section>
-  <section class="idea" id="ideabox"><h3><label for="idea" style="font-size:inherit">先生のアイデアを入れる</label></h3><p>クラスの様子、学校にある器具、いつもの導入、もっとよい発問など、変えたいことを書いてください。「文章をコピー」を押すと、授業案といっしょにコピーされます。</p><textarea id="idea" rows="4" placeholder="例: 導入は、昨日の部活の話から入る。3班だけ器具がちがうので、先に説明する。">${esc(idea())}</textarea><p id="ideaprint"></p><p class="note noprint" style="margin:8px 0 0">書いた内容は、この端末のブラウザにだけ残ります。ほかの人には見えません。</p></section>
+  <section class="idea" id="ideabox"><h3><label for="idea" style="font-size:inherit">先生のアイデアを入れる</label></h3><p>クラスの様子、学校にある器具、いつもの導入、もっとよい発問など、変えたいことを書いてください。「Wordファイルで保存」や「文章をコピー」を押すと、授業案といっしょに入ります。</p><textarea id="idea" rows="4" placeholder="例: 導入は、昨日の部活の話から入る。3班だけ器具がちがうので、先に説明する。">${esc(idea())}</textarea><p id="ideaprint"></p><p class="note noprint" style="margin:8px 0 0">書いた内容は、この端末のブラウザにだけ残ります。ほかの人には見えません。</p></section>
   <section><div class="head"><h3>黒板に映す問い</h3><button class="btn" id="showq">大きく映す</button></div><div class="bb">${ask(p)}</div><p class="note">正解は${p.ans}。大きく映す画面には、正解は出ません。</p></section>
   <section><h3>${p.kids}の考えへの返し方</h3><dl>${p.replies.map(r => `<div><dt>${r[0]}</dt><dd>「${r[1]}」</dd></div>`).join('')}</dl><p class="note">${p.watch}</p></section>
   ${f.figs.length ? `<section><h3>教室の様子</h3><div class="two">${f.figs.filter(k => FIG[k]).map(k => `<figure><figcaption>${FIG[k][0]}</figcaption>${FIG[k][1]}</figure>`).join('')}</div></section>` : ''}
@@ -209,6 +233,7 @@ document.addEventListener('click', async e => {
   else if (b.classList.contains('show')) show(`<p>${esc(b.dataset.q)}</p>`);
   else if (b.id === 'showq') show(ask(plan(S.u)));
   else if (b.id === 'aicopy') { aiText(); try { await navigator.clipboard.writeText($('aitext').textContent); $('aimsg').textContent = 'プロンプトをコピーしました。次に、AIの画面を開いて貼り付けてください。'; } catch { $('aisee').open = true; $('aimsg').textContent = 'コピーできませんでした。下のプロンプトを選んでコピーしてください。'; } }
+  else if (b.id === 'docx') { b.disabled = true; $('msg').textContent = 'Wordファイルを作っています。'; try { $('msg').textContent = await toWord() ? '保存しました。図は入れられませんでした。' : 'Wordファイルを保存しました。ダウンロードの場所を見てください。'; } catch (x) { console.warn(x); $('msg').textContent = '保存できませんでした。「文章をコピー」を使ってください。'; } b.disabled = false; }
   else if (b.id === 'print') window.print();
   else if (b.id === 'close') $('dlg').close();
   else if (b.id === 'copy') { const p = plan(S.u), f = p.forms[S.f]; try { await navigator.clipboard.writeText(text(p, f, f.flow.reduce((a, x) => a + x[0], 0))); $('msg').textContent = 'コピーしました。Wordなどに貼り付けられます。'; } catch { $('msg').textContent = 'コピーできませんでした。文章を選んでコピーしてください。'; } }
