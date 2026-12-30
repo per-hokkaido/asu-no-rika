@@ -75,6 +75,7 @@ dialog .btn{position:fixed;top:14px;right:16px}
 .flow li{grid-template-columns:auto minmax(0,1fr)}.flow li>div,.flow .see{grid-column:1/-1}dl div{grid-template-columns:minmax(0,1fr)}.strip i{font-size:13px}}
 @media print{@page{size:A4;margin:12mm}:root{color-scheme:light!important}body{font-size:10.5pt}header,.acts,.head label,.head .btn,.noprint,summary,main textarea,#toidea{display:none!important}main{padding:0}main section{margin-top:18px}h3{font-size:14pt}
 .flow li,.bb,figure,dl div,.idea,.turn{break-inside:avoid}h3{break-after:avoid}.bb,.strip i{print-color-adjust:exact;-webkit-print-color-adjust:exact}#ideaprint{display:block;white-space:pre-wrap;min-height:70px}.fig{max-width:300px}.flow li{padding:7px 0;grid-template-columns:78px 78px minmax(0,1.7fr) minmax(0,1fr)}.two,.ask{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.steps{margin:12px 0 16px;padding-left:1.5em;display:grid;gap:4px}
 </style></head><body>
 <header><div class="in"><div class="top"><h1>授業の叩き台をさがす</h1><a id="wide" class="btn" target="_blank" rel="noopener" hidden>広い画面で開く</a></div>
 <div class="pick"><label>学年・科目<select id="grade"></select></label><label>単元<select id="unit"></select></label>
@@ -160,17 +161,23 @@ const prompt = it => {
     'たしかでないことは、たしかでないと書いてください。', '',
     ...(m.length ? ['素朴概念の出典: Best Evidence Science Teaching (BEST), University of York Science Education Group, CC BY-NC 4.0 を翻訳・改変した下書き'] : [])].join('\n');
 };
-const askAI = it => `<section class="idea" id="aibox"><h3>AIに授業案を作ってもらう</h3><p>この単元の素朴概念と、授業の組み立て方を入れた文章を用意しました。コピーして、ふだん使っているAIに貼り付けると、${mins(it[1])}分の「${FORMS.find(x => x[0] === S.f)[1]}」の授業案が返ってきます。授業の形は、上のボタンで変えられます。</p>
+const askAI = it => {
+  const n = Math.min((it[4].length ? it[4] : it[5]).flatMap(c => D.mis[c].m).length, 12), has = n > 0, btn = has ? '素朴概念入りのプロンプトをコピーする' : 'AIに送るプロンプトをコピーする';
+  return `<section class="idea" id="aibox"><h3>AIに送るプロンプトを作る</h3>
+  <p>下のボタンを押すと、${has ? `${it[4].length ? 'この単元' : '関連する単元'}の素朴概念${n}件を反映した` : 'この単元の'}、AIへのプロンプト(AIへの頼み方を書いた文章)がコピーされます。このサイトの中でAIが動くわけではありません。</p>
+  <ol class="steps"><li>黄色のボタンを押して、プロンプトをコピーする。</li><li>ChatGPTやGeminiなど、ふだん使っているAIの画面を開く。</li><li>入力するところに貼り付けて、送る。${mins(it[1])}分の「${FORMS.find(x => x[0] === S.f)[1]}」の授業案を頼めます。</li></ol>
+  ${has ? '' : '<p class="note">この単元の素朴概念は、まだ一覧にありません。プロンプトでは、出やすい考えの予想もAIに頼みます。</p>'}
   <label for="idea2">クラスの様子や、入れたいこと(書かなくてもかまいません)</label><textarea id="idea2" rows="3" placeholder="例: 実験器具は4班分だけ。前の時間に、回路の図をかいた。">${esc(aiIdea())}</textarea>
   <p class="note" style="margin-top:6px">${small(it[1]) ? '児童' : '生徒'}の名前など、個人がわかることは書かないでください。</p>
-  <div class="acts" style="margin:0"><button class="btn y" id="aicopy">AIに頼む文章をコピー</button><span id="aimsg" role="status"></span></div>
+  <div class="acts" style="margin:0"><button class="btn y" id="aicopy">${btn}</button><span id="aimsg" role="status"></span></div>
   <p class="acts ai">貼り付ける先: <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude</a><a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT</a><a href="https://gemini.google.com/app" target="_blank" rel="noopener">Gemini</a></p>
-  <details id="aisee"><summary>コピーされる文章を見る</summary><pre id="aitext"></pre></details>
+  <details id="aisee"><summary>コピーされるプロンプトの中身を見る</summary><pre id="aitext"></pre></details>
   <p class="note">AIの授業案には、まちがいが入ることがあります。器具、結果、安全は、使う前に先生が確かめてください。</p></section>`;
+};
 const aiKey = () => 'ai-' + S.u, aiIdea = () => { try { return localStorage.getItem(aiKey()) || ''; } catch { return ''; } };
 const partial = it => {
-  const direct = it[4].length > 0, codes = direct ? it[4] : it[5], a = list(codes), head = `<h2>${esc(it[3])}</h2><p class="meta">${gname(it[1])}</p><p class="note">この単元の授業案は、まだサイトにありません。AIに頼むか、下の問いから始めてください。</p>`;
-  if (!a.length) return `${head.replace('下の問いから始めて', '授業案がある単元を見て')}${askAI(it)}<section><h3>授業案がある単元</h3>${others()}</section>`;
+  const direct = it[4].length > 0, codes = direct ? it[4] : it[5], a = list(codes), head = `<h2>${esc(it[3])}</h2><p class="meta">${gname(it[1])}</p><p class="note">この単元の授業案は、まだサイトにありません。下のプロンプトをAIに送るか、その下の問いから始めてください。</p>`;
+  if (!a.length) return `${head.replace('その下の問いから始めて', '授業案がある単元を見て')}${askAI(it)}<section><h3>授業案がある単元</h3>${others()}</section>`;
   return `${head}${askAI(it)}
   <section><h3>${direct ? '出やすい考えと、たしかめる問い' : '関連する考えと、たしかめる問い'}</h3>${grid(a.slice(0, 6))}${a.length > 6 ? `<details><summary>ほかの${a.length - 6}件も見る</summary>${grid(a.slice(6))}</details>` : ''}<p class="note">素朴概念の一覧は下書きで、内容の確認中です。</p></section>`;
 };
@@ -201,7 +208,7 @@ document.addEventListener('click', async e => {
   else if (b.classList.contains('go')) { $('word').value = ''; $('hits').innerHTML = ''; go(b.dataset.u); }
   else if (b.classList.contains('show')) show(`<p>${esc(b.dataset.q)}</p>`);
   else if (b.id === 'showq') show(ask(plan(S.u)));
-  else if (b.id === 'aicopy') { aiText(); try { await navigator.clipboard.writeText($('aitext').textContent); $('aimsg').textContent = 'コピーしました。AIの画面に貼り付けてください。'; } catch { $('aisee').open = true; $('aimsg').textContent = 'コピーできませんでした。下の文章を選んでコピーしてください。'; } }
+  else if (b.id === 'aicopy') { aiText(); try { await navigator.clipboard.writeText($('aitext').textContent); $('aimsg').textContent = 'プロンプトをコピーしました。次に、AIの画面を開いて貼り付けてください。'; } catch { $('aisee').open = true; $('aimsg').textContent = 'コピーできませんでした。下のプロンプトを選んでコピーしてください。'; } }
   else if (b.id === 'print') window.print();
   else if (b.id === 'close') $('dlg').close();
   else if (b.id === 'copy') { const p = plan(S.u), f = p.forms[S.f]; try { await navigator.clipboard.writeText(text(p, f, f.flow.reduce((a, x) => a + x[0], 0))); $('msg').textContent = 'コピーしました。Wordなどに貼り付けられます。'; } catch { $('msg').textContent = 'コピーできませんでした。文章を選んでコピーしてください。'; } }
