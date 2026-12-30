@@ -88,7 +88,7 @@ dialog .btn{position:fixed;top:14px;right:16px}
 {
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const FORMS = YOMU.FORMS, SKILLS = {1:'逆向き1点焦点化',2:'誤概念・困難度の査定',3:'認知的葛藤ネタ・本質的問い',4:'間違える権利・聴き合う規範',5:'必然性のある導入',6:'簡明な指示と活動枠',7:'スモールステップ・思考の外化',8:'生産的失敗・ゆさぶり発問',9:'学習の手引き',10:'診断的机間指導と全員反応の可視化',11:'練り上げ',12:'構造化板書',13:'分散検索・変化のある繰り返し',14:'メタ認知の振り返り',15:'データによる授業修正'};
-let PLANS = [], SET = {};
+let PLANS = [], SET = {}, RULES = [];
 const FN = {s:'1人', t:'2人・全体', h:'班', d:'先生の演示'};
 const ideaKey = () => `idea-${plan(S.u).id}-${S.f}`, idea = () => { try { return localStorage.getItem(ideaKey()) || ''; } catch { return ''; } };
 let D, S = {u:'j2-01', f:'lab', at:''};
@@ -155,7 +155,7 @@ const prompt = it => {
     '【授業】', `学年・科目: ${gname(it[1])}`, `単元: ${it[2] === it[3] ? it[3] : it[2] + ' / ' + it[3]}`, `時間: ${n}分`, `授業の形: ${FORMS.find(x => x[0] === S.f)[1]}。${HOW[S.f]}`, '',
     ...(idea ? ['【先生のアイデアとクラスの様子】', idea, ''] : []),
     ...(m.length ? [direct ? `【この単元で${kid}が持ちやすい素朴概念】` : '【関連する単元の素朴概念。学年に合うものだけを使う】', ...m.map((x, i) => `${i + 1}. 「${x[0]}」\n   科学的な考え方: ${x[2]}\n   確かめる問いの例: ${x[3]}`), ''] : ['【素朴概念】', `手元に一覧がありません。${kid}が持ちやすい考えを1つか2つ予想し、「予想」と書いてください。`, '']),
-    '【組み立て方】', '・変えたい素朴概念を1つにしぼり、最初に示す', '・先に自分の考えと理由を書かせ、確かめたあとで、考えを直す時間を取る', '・まちがいを責めない。考え別に、先生の返し方を用意する', '・指示は短く、一度に1つにする', '・最後に、別の場面で使えるかを1問で確かめる', '・現行の学習指導要領の範囲で作る。学年をこえる言葉や式は使わない', '・別の誤解を生みそうな活動やたとえは使わない', '・火、薬品、電気、刃物、熱い物を使うときは、安全の注意を必ず書く', '',
+    '【組み立て方】', ...RULES.map(x => '・' + x), '',
     '【書いてほしいもの】', '1. 目標と、変えたい考え', `2. ${n}分の流れの表(時間、形、すること、先生の言葉、見るところ)。時間の合計を${n}分に合わせる`, '3. 前の日に用意する物(班の数で数えられるように)', '4. 黒板に映す問いと選択肢、その正解', `5. ${kid}の考え別の返し方`, '6. 板書(問い、はじめの考え、結果、まとめ)', '7. 出るはずの結果と、うまくいかないときの対応', '8. 時間が押したときに省くところ', '9. 予備実験や教科書で、先生が確かめるべきこと', '',
     'たしかでないことは、たしかでないと書いてください。', '',
     ...(m.length ? ['素朴概念の出典: Best Evidence Science Teaching (BEST), University of York Science Education Group, CC BY-NC 4.0 を翻訳・改変した下書き'] : [])].join('\n');
@@ -210,7 +210,7 @@ addEventListener('beforeprint', () => { const m = $('more'), i = $('idea'); if (
 addEventListener('hashchange', () => { if (D) { fromHash(); draw(); } });
 if (window.top !== window && !document.referrer.startsWith(location.origin)) { $('wide').hidden = false; $('wide').href = location.pathname; }
 YOMU.load().then(r => {
-  D = r.D; SET = r.set; PLANS = r.plans.filter(p => p.forms.lab && p.opts.length && FIG[p.qfig] && p.best.every(c => D.mis[c])); r.err.forEach(e => console.warn(e));
+  D = r.D; SET = r.set; RULES = r.rules; PLANS = r.plans.filter(p => p.forms.lab && p.opts.length && FIG[p.qfig] && p.best.every(c => D.mis[c])); r.err.forEach(e => console.warn(e));
   $('grade').innerHTML = D.grades.map(g => `<option value="${g[0]}">${esc(g[1])}</option>`).join(''); $('rep').innerHTML = report();
   if (!item(S.u)) S.u = PLANS.length ? PLANS[0].items[0] : D.items[0][0]; if (!FORMS.some(f => f[0] === S.f)) S.f = 'lab'; fromHash(); draw();
 }).catch(e => { console.warn(e); $('out').innerHTML = '<p>一覧を読み込めませんでした。ページを開き直してください。</p>'; });

@@ -101,7 +101,7 @@ const YOMU = (() => {
 
   // get(ファイル名) は文字列を返す関数
   const all = async get => {
-    const err = [], set = settei(await get('設定.txt')), D = {...tangen(await get('単元.csv'), err), mis: soboku(await get('素朴概念.csv'), err)}, plans = [];
+    const err = [], set = settei(await get('設定.txt')), rules = lines(await get('ai.txt')).map(x => x[0]), D = {...tangen(await get('単元.csv'), err), mis: soboku(await get('素朴概念.csv'), err)}, plans = [];
     for (const name of set['授業案']) {
       let r; try { r = plan(await get('jugyou/' + name + '.txt'), name); } catch { err.push(`授業案「${name}」のファイルがありません`); continue; }
       r.err.forEach(e => err.push(`jugyou/${name}.txt ${e}`));
@@ -113,7 +113,8 @@ const YOMU = (() => {
       plans.push([p, r.err.length]);
     }
     D.items.forEach(i => [...i[4], ...i[5]].forEach(c => { if (!D.mis[c]) err.push(`単元.csv ${i[0]}: 番号「${c}」が 素朴概念.csv にありません`); }));
-    return {D, set, err, plans: plans.map(x => x[0])};
+    if (!rules.length) err.push('ai.txt に、AIへの約束が1つもありません');
+    return {D, set, rules, err, plans: plans.map(x => x[0])};
   };
   const load = () => all(async f => {
     const r = await fetch(f === '設定.txt' ? 'naiyou/settei.txt' : f === '単元.csv' ? 'naiyou/tangen.csv' : f === '素朴概念.csv' ? 'naiyou/soboku.csv' : 'naiyou/' + f, {cache: 'no-cache'});

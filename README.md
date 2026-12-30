@@ -18,6 +18,7 @@ Claudeのプロジェクトに「ここをこう直して」と書いてくだ�
 | 授業案(流れ、発問、準備、板書など) | [naiyou/jugyou](naiyou/jugyou) の中の、`denryu`(電流)、`teko`(てこ)、`nageage`(投げ上げ) |
 | お知らせ、フォームのURL、出す授業案 | [naiyou/settei.txt](naiyou/settei.txt) |
 | 素朴概念の一覧 | [naiyou/soboku.csv](naiyou/soboku.csv) |
+| AIに授業案を頼むときの約束 | [naiyou/ai.txt](naiyou/ai.txt) |
 | 単元と素朴概念の対応 | [naiyou/tangen.csv](naiyou/tangen.csv) |
 
 2つの表(csv)は、Excelでも開けます。Excelで直したときは「CSV UTF-8」で保存し、[naiyouフォルダ](naiyou)の「Add file」→「Upload files」で、同じ名前のまま入れてください。
