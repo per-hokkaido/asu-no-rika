@@ -48,13 +48,13 @@ const field = c => c.startsWith('PES') || c[0] === 'E' ? '地学' : {P: '物理'
 const pair = s => [s, key(s)];
 let ALL = [], shown = STEP;
 const words = () => key($('word').value.normalize('NFKC')).split(/[\s　、,]+/).filter(Boolean);
-// 「てこ」で「出てこない」が当たらないように、短いひらがなは、ことばの始まりだけを見る
-const spots = (s, k, x) => {
-  const a = [], tight = x.length < 4 && /^[ぁ-ん]+$/.test(x);
+// 「てこ」でさがしたとき、「出てこない」が上に来ないように、短いひらがなはことばの始まりを優先する
+const spots = (s, k, x, first) => {
+  const a = [], tight = first && x.length < 4 && /^[ぁ-ん]+$/.test(x);
   for (let i = k.indexOf(x); i >= 0; i = k.indexOf(x, i + 1)) if (!(tight && /^[ぁ-ん]+$/.test(s.slice(i, i + x.length)) && /[ぁ-ん一-龠]/.test(s[i - 1] || ''))) a.push(i);
   return a;
 };
-const has = ([s, k], x) => spots(s, k, x).length > 0;
+const has = ([s, k], x, first) => spots(s, k, x, first).length > 0;
 const mark = (s, w) => { // 見つかった所に印を付ける
   const k = key(s), on = new Uint8Array(s.length);
   if (k.length === s.length) w.forEach(x => spots(s, k, x).forEach(i => on.fill(1, i, i + x.length)));
@@ -65,7 +65,7 @@ const draw = () => {
   const w = words(), g = $('grade').value, f = $('field').value;
   const hit = ALL.map(x => {
     if (f && x.f !== f || g && !x.u.some(u => u.g === g) || !w.every(t => has(x.all, t))) return null;
-    return [(g && x.u.some(u => u.g === g && u.d) ? 10 : 0) + w.filter(t => has(x.head, t)).length * 3 + w.filter(t => has(x.main, t)).length, x];
+    return [(g && x.u.some(u => u.g === g && u.d) ? 10 : 0) + w.filter(t => has(x.all, t, true)).length * 4 + w.filter(t => has(x.head, t, true)).length * 3 + w.filter(t => has(x.main, t, true)).length, x];
   }).filter(Boolean).sort((a, b) => b[0] - a[0]).map(x => x[1]);
   $('count').textContent = `${hit.length}件${w.length || g || f ? `(全${ALL.length}件のうち)` : 'の素朴概念'}`;
   $('clear').hidden = !(w.length || g || f);
